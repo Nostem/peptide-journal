@@ -1,0 +1,31 @@
+name: Feature request
+description: Suggest an improvement to the journal.
+body:
+  - type: markdown
+    attributes:
+      value: "This issue will be public. Use made-up examples only. Never attach private records or logs. For security or safety defects, see SECURITY.md."
+  - type: textarea
+    id: problem
+    attributes:
+      label: "What task is difficult today?"
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: "What would improve it?"
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: "How should this affect existing records and mobile use?"
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: This report contains no personal or medical data.
+          required: true

@@ -1,0 +1,7 @@
+[
+  "---\npj_kind: \"med\"\npj_id: \"00000000000000000000000000000001\"\npj_name: \"Demo\"\npj_plan: \"Example\"\npj_at: \"2025-01-02T16:10\"\n---\n# Peptide Journal \u00b7 med\n\nEdit using the Peptide Journal dashboard.\n",
+  "---\npj_kind: \"vial\"\npj_id: \"00000000000000000000000000000002\"\npj_med: \"00000000000000000000000000000001\"\npj_tag: \"Vial 01\"\npj_form: \"Multi-dose vial\"\npj_total: \"3\"\npj_at: \"2025-01-02T16:10\"\n---\n# Peptide Journal \u00b7 vial\n\nEdit using the Peptide Journal dashboard.\n",
+  "---\npj_kind: \"dose\"\npj_id: \"00000000000000000000000000000003\"\npj_vial: \"00000000000000000000000000000002\"\npj_amount: \"1\"\npj_unit: \"mg\"\npj_site: \"Left thigh\"\npj_at: \"2025-01-02T16:10\"\n---\n# Peptide Journal \u00b7 dose\n\nEdit using the Peptide Journal dashboard.\n",
+  "---\npj_kind: \"dose\"\npj_id: \"00000000000000000000000000000004\"\npj_vial: \"00000000000000000000000000000002\"\npj_amount: \"1\"\npj_unit: \"mg\"\npj_site: \"Right thigh\"\npj_void: \"yes\"\npj_at: \"2025-01-02T16:10\"\n---\n# Peptide Journal \u00b7 dose\n\nEdit using the Peptide Journal dashboard.\n",
+  "---\npj_kind: \"check\"\npj_id: \"00000000000000000000000000000005\"\npj_notes: \"Synthetic only\"\npj_weight: \"170\"\npj_weightUnit: \"lb\"\npj_at: \"2025-01-02T16:10\"\n---\n# Peptide Journal \u00b7 check\n\nEdit using the Peptide Journal dashboard.\n"
+]

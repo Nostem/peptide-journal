@@ -1,0 +1,15 @@
+node_modules/
+.superpowers/
+dist/
+qa/
+.DS_Store# Never commit a vault, settings, local data, or credentials.
+.obsidian/
+.trash/
+Peptide Journal/
+Records/
+.env*
+*.pem
+*.key
+*.zip
+.venv/
+__pycache__/

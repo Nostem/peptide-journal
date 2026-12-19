@@ -1,0 +1,11 @@
+{
+  "id": "peptide-journal",
+  "name": "Peptide Journal",
+  "version": "1.2.1",
+  "minAppVersion": "1.7.2",
+  "description": "Track peptide inventory, log past doses and chart health readings in local Markdown notes.",
+  "author": "Nostem",
+  "isDesktopOnly": false,
+  "authorUrl": "https://github.com/Nostem",
+  "fundingUrl": "https://ko-fi.com/nostem"
+}

@@ -1,0 +1,77 @@
+name: Test and release
+on:
+  pull_request:
+  push:
+    branches: ['**']
+    tags: ['[0-9]*.[0-9]*.[0-9]*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.hash.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Build and check compatibility, inventory and release metadata
+        env:
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+        run: |
+          node build.js
+          node --check dist/peptide-journal/main.js
+          node --test test.js batch.test.js compatibility.test.js release.test.js
+      - name: Test the bundle in three phone layouts with synthetic notes
+        run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium webkit
+          python smoke.py
+      - name: Fingerprint the three tested assets
+        id: hash
+        working-directory: dist/peptide-journal
+        run: echo "digest=$(sha256sum main.js manifest.json styles.css | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: test
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'Nostem/peptide-journal'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+      - name: Match the tested bundle and exact version
+        env:
+          EXPECTED: ${{ needs.test.outputs.digest }}
+        run: |
+          node build.js
+          test "$GITHUB_REF_NAME" = "$(node -p 'require("./manifest.json").version')"
+          cd dist/peptide-journal
+          test -n "$EXPECTED"
+          test "$EXPECTED" = "$(sha256sum main.js manifest.json styles.css | sha256sum | cut -d' ' -f1)"
+      - name: Publish the tested main commit with individual Obsidian assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$(git rev-parse HEAD)"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$(git rev-parse HEAD)"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "Peptide Journal $GITHUB_REF_NAME" --notes-file "releases/$GITHUB_REF_NAME.md" \
+            dist/peptide-journal/main.js dist/peptide-journal/manifest.json dist/peptide-journal/styles.css
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/readback"
+          diff -r dist/peptide-journal "$RUNNER_TEMP/readback"
