@@ -58,6 +58,9 @@ with sync_playwright() as p:
 
             def tap(name):
                 page.get_by_role("button", name=name, exact=True).first.tap()
+                # Dose saves and voids ignore navigation until Today has reloaded.
+                if name in ("Confirm logged dose", "Confirm void"):
+                    page.get_by_role("heading", name="Today", exact=True).wait_for()
 
             def fill(k, v):
                 page.locator('[name="' + k + '"]').fill(v)
