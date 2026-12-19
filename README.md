@@ -1,8 +1,10 @@
 # Peptide Journal
 
+![Peptide Journal by Nostem: offline vial and dose tracking in Obsidian, with a fictional Supply example](docs/images/social-preview.png)
+
 Keep a record of your vials, pens, past doses and health readings in Obsidian. Each entry is a Markdown file in your vault, so you can review your history on a phone or computer without creating another account.
 
-[Download the latest release](https://github.com/Nostem/peptide-journal/releases/latest) · [Installation](#installation) · [First steps](#first-steps) · [Privacy and backups](#privacy-and-backups) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Download the latest release](https://github.com/Nostem/peptide-journal/releases/latest) · [Installation](#installation) · [First steps](#first-steps) · [Privacy and backups](#privacy-and-backups) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 **Free and offline.** No plugin account, analytics, ads, subscription or external database. The plugin works without a network connection. Sync is optional and managed separately by your vault provider.
 
@@ -33,7 +35,7 @@ Requires **Obsidian 1.7.2 or later** on desktop or mobile. This independent proj
 
 ### From the community directory
 
-When the [community directory](https://community.obsidian.md/plugins) lists Peptide Journal by **Nostem**, use **Settings → Community plugins → Browse**, search for the name, then select **Install** and **Enable**. If it isn't listed, use the GitHub release above. A GitHub release alone does not establish directory approval.
+Open [Peptide Journal in the community directory](https://community.obsidian.md/plugins/peptide-journal) and select **Add to Obsidian**. Or use **Settings → Community plugins → Browse**, search for the name, then select **Install** and **Enable**. If your app doesn't show the plugin yet, use the GitHub release above.
 
 ### On a phone
 

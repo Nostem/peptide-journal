@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
+  <title id="title">Peptide Journal: a chain of four dots across an open notebook</title>
+  <rect width="512" height="512" rx="116" fill="#006853"/>
+  <path d="M68 126Q167 100 245 150V393Q164 348 68 372Z" fill="#f6f7ec"/>
+  <path d="M444 126Q345 100 267 150V393Q348 348 444 372Z" fill="#bcead3"/>
+  <path d="M130 286L211 219L301 279L382 193" stroke="#006853" stroke-width="20" stroke-linejoin="round" fill="none"/>
+  <g fill="#006853"><circle cx="130" cy="286" r="23"/><circle cx="211" cy="219" r="23"/><circle cx="301" cy="279" r="23"/><circle cx="382" cy="193" r="23"/></g>
+</svg>
