@@ -329,9 +329,13 @@ function mount(root, store, startCalc = false) {
     hint(panel, "GitHub reports are public and require sign-in.");
     link("Report a bug", repo + "/issues/new?template=bug.yml");
     link("Suggest a feature", repo + "/issues/new?template=feature.yml");
-    hint(panel, "No GitHub account? Email the maintainer. Your mail app opens a draft.");
+    hint(panel, "No GitHub account? Open a draft or copy the address into webmail.");
     link("Send private feedback", "mailto:" + email);
-    line(panel, email, "pj-hint");
+    const address = el(panel, "input");
+    address.readOnly = true;
+    address.setAttribute("aria-label", "Feedback email address");
+    address.value = email;
+    address.onfocus = address.onclick = () => address.select();
     hint(panel, "Optional support · GitHub and Ko-fi");
     link("Star on GitHub", repo);
     link("Support development", "https://ko-fi.com/nostem");

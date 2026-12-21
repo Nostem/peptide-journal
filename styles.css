@@ -277,6 +277,10 @@
   outline: 2px solid var(--tone);
   outline-offset: 1px;
 }
+.pj.pj .pj-help input[readonly] {
+  font-size: 14px;
+  margin-bottom: 16px;
+}
 .pj .pj-help .pj-hint + .pj-hint {
   margin-top: 16px;
 }

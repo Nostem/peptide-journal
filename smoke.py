@@ -111,7 +111,13 @@ with sync_playwright() as p:
                     "Support development": "https://ko-fi.com/nostem",
                 }
                 text = panel.inner_text()
-                assert email in text and "public" in text and "health" in text
+                assert "public" in text and "health" in text
+                address = panel.get_by_role("textbox", name="Feedback email address")
+                assert address.count() == 1, "No keyboard-accessible email fallback"
+                assert "copy" in text.lower() and address.input_value() == email
+                address.focus()
+                assert address.evaluate("""a => a.readOnly && document.activeElement === a &&
+                    a.selectionStart === 0 && a.selectionEnd === a.value.length""")
                 assert panel.get_by_role("link").count() == len(expected)
                 # Capture the user-initiated handoff without launching external apps.
                 panel.evaluate("""p => {window.destinations = []; p.addEventListener('click', e => {
