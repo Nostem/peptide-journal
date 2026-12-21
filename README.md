@@ -134,6 +134,10 @@ This is an independent implementation, not a fork of another plugin. The illustr
 
 ## Support and contributions
 
+Open **Today → Help & Feedback** at the bottom of the dashboard. The same links appear if the journal cannot load. GitHub bug reports and feature requests are public and require sign-in. You can also visit GitHub to star the project or Ko-fi to support development.
+
+**No GitHub account?** [Send private feedback](mailto:peptide-journal@agentmail.to) or copy `peptide-journal@agentmail.to` into your mail app. The link opens a blank draft. You decide what to send. Email goes to the project’s AgentMail inbox, not a public issue. It is ordinary email, not a secure channel for health information. The plugin never adds records, logs or attachments to these links.
+
 [Report a bug or suggest a feature](https://github.com/Nostem/peptide-journal/issues/new/choose) using **fictional data only**. Never post a vault, record, screenshot of personal information or unredacted log. For sensitive software issues, see [Security](SECURITY.md). For code changes, see [Contributing](CONTRIBUTING.md).
 
 Peptide Journal is free. Optional [Ko-fi support for Nostem](https://ko-fi.com/nostem) helps maintain it. Donations do not unlock features or provide medical advice.

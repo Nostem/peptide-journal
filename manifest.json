@@ -1,7 +1,7 @@
 {
   "id": "peptide-journal",
   "name": "Peptide Journal",
-  "version": "1.2.1",
+  "version": "1.3.0",
   "minAppVersion": "1.7.2",
   "description": "Track peptide inventory, log past doses and chart health readings in local Markdown notes.",
   "author": "Nostem",

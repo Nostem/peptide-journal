@@ -243,6 +243,43 @@
   color: var(--tone);
   font-weight: 550;
 }
+.pj .pj-help {
+  margin-top: 20px;
+  padding-bottom: 4px;
+}
+.pj .pj-help a {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 9px 12px;
+  margin: 5px 0;
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  color: var(--tone);
+  font-weight: 590;
+  font-size: 15px;
+  text-decoration: none;
+}
+.pj .pj-help a::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 0 auto;
+  border-top: 2px solid;
+  border-right: 2px solid;
+  transform: rotate(45deg);
+}
+.pj .pj-help a:hover {
+  background: var(--wash);
+}
+.pj .pj-help :focus-visible {
+  outline: 2px solid var(--tone);
+  outline-offset: 1px;
+}
+.pj .pj-help .pj-hint + .pj-hint {
+  margin-top: 16px;
+}
 .pj-warn:not(:empty) {
   color: var(--warn);
   font-size: 15px;

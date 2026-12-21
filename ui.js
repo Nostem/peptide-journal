@@ -175,6 +175,7 @@ function mount(root, store, startCalc = false) {
       clear("Check your journal");
       line(body, err.message, "pj-warn");
       btn(body, "Retry", () => load());
+      helpFeedback();
     }
   }
   function quick(a) {
@@ -308,6 +309,32 @@ function mount(root, store, startCalc = false) {
       recent.forEach((x) => item(x, false));
       btn(body, "See history", () => go(2), "pj-link");
     }
+    helpFeedback();
+  }
+  function helpFeedback() {
+    const panel = el(body, "details", "pj-help");
+    el(panel, "summary", "", "Help & Feedback");
+    hint(
+      panel,
+      "Use fictional examples only. Never share health data, vault files or screenshots of your records. Nothing is attached automatically.",
+    );
+    const repo = "https://github.com/Nostem/peptide-journal";
+    const email = "peptide-journal@agentmail.to";
+    function link(label, url) {
+      const a = el(panel, "a", "", label);
+      a.href = url;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+    }
+    hint(panel, "GitHub reports are public and require sign-in.");
+    link("Report a bug", repo + "/issues/new?template=bug.yml");
+    link("Suggest a feature", repo + "/issues/new?template=feature.yml");
+    hint(panel, "No GitHub account? Email the maintainer. Your mail app opens a draft.");
+    link("Send private feedback", "mailto:" + email);
+    line(panel, email, "pj-hint");
+    hint(panel, "Optional support · GitHub and Ko-fi");
+    link("Star on GitHub", repo);
+    link("Support development", "https://ko-fi.com/nostem");
   }
   function cutoff(v) {
     const end = [v.expires, v.discard].filter(Boolean).sort()[0];

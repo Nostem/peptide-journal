@@ -16,6 +16,8 @@ with sync_playwright() as p:
         )
         errors = []
         page.on("pageerror", lambda e: errors.append(str(e)))
+        requests = []
+        page.on("request", lambda request: requests.append(request.url))
         page.route("**/*", lambda r: r.abort())
         page.set_default_timeout(10000)
         with tempfile.TemporaryDirectory(prefix="journal-") as tmp:
@@ -90,8 +92,53 @@ with sync_playwright() as p:
                 ), k
                 page.screenshot(path=str(out / f"{width}-{k}.png"))
 
+            def check_feedback(key, keyboard=False):
+                summary = page.locator("summary").filter(has_text="Help & Feedback")
+                assert summary.count() == 1, "Missing Help & Feedback"
+                before = calls.copy()
+                if keyboard:
+                    summary.press("Enter")
+                else:
+                    summary.tap()
+                panel = page.locator("details[open]").filter(has=summary)
+                repo = "https://github.com/Nostem/peptide-journal"
+                email = "peptide-journal@agentmail.to"
+                expected = {
+                    "Report a bug": repo + "/issues/new?template=bug.yml",
+                    "Suggest a feature": repo + "/issues/new?template=feature.yml",
+                    "Send private feedback": "mailto:" + email,
+                    "Star on GitHub": repo,
+                    "Support development": "https://ko-fi.com/nostem",
+                }
+                text = panel.inner_text()
+                assert email in text and "public" in text and "health" in text
+                assert panel.get_by_role("link").count() == len(expected)
+                # Capture the user-initiated handoff without launching external apps.
+                panel.evaluate("""p => {window.destinations = []; p.addEventListener('click', e => {
+                    const link = e.target.closest('a');
+                    if (link) { e.preventDefault(); destinations.push(link.href); }
+                })}""")
+                for label, url in expected.items():
+                    link = panel.get_by_role("link", name=label, exact=True)
+                    assert link.evaluate("""a => {
+                        a.scrollIntoView({block:'center'});
+                        const r = a.getBoundingClientRect();
+                        return a.relList.contains('noreferrer') && r.height >= 44 && r.width >= 44 &&
+                            a.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+                    }"""), label
+                    if keyboard:
+                        link.press("Enter")
+                    else:
+                        link.tap()
+                    assert page.evaluate("destinations.at(-1)") == url
+                snap(key)
+                summary.press("Enter")
+                assert not panel.count()
+                assert calls == before and not requests, (calls, requests)
+
             boot()
             see("Add peptide")
+            check_feedback("feedback-light", keyboard=True)
             snap("empty")
             # The desktop shell keeps the panel footer, even at narrow widths.
             assert page.evaluate(
@@ -154,6 +201,7 @@ with sync_playwright() as p:
             assert len(disk("list")) == 4
             tap("Today")
             see("View supply")
+            check_feedback("feedback-dark")
             assert not page.get_by_role("button", name="Log dose", exact=True).count()
             tap("View supply")
             tap("Reconstitute")
@@ -475,6 +523,8 @@ with sync_playwright() as p:
             plan_file.write_text("malformed")
             boot()
             see("Check your journal")
+            check_feedback("feedback-error")
+            print("PASS: five static links, keyboard, touch, no requests or vault access")
             calls.clear()
             tap("Calculate")
             see("Reconstitution")
