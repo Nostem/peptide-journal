@@ -2,7 +2,7 @@
 function renderSupply(
   body,
   rows,
-  { el, btn, line, hint, section, group, date, form, cutoff },
+  { el, btn, line, hint, section, group, date, form, schedule, cutoff },
 ) {
   const meds = rows
     .filter((x) => x.kind === "med")
@@ -110,6 +110,7 @@ function renderSupply(
     btn(r, "Edit plan", () => form("med", m), "pj-link");
     if (m.plan) line(p, m.plan);
     if (m.start) hint(p, `Every ${m.every} days from ${date(m.start)}`);
+    btn(p, m.start ? "Edit schedule" : "Schedule doses", () => schedule(m), "pj-link");
     if (m.notes) hint(p, m.notes);
   }
   hint(

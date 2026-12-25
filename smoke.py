@@ -42,11 +42,15 @@ with sync_playwright() as p:
 
             page.expose_function("disk", disk)
 
-            def boot():
+            def boot(calendar=False):
                 page.goto("about:blank")
                 page.set_content(
                     '<meta name="viewport" content="width=device-width, initial-scale=1"><style>body{margin:0}#app{height:100dvh}</style><div id="app"></div>'
                 )
+                if calendar:
+                    page.add_script_tag(content="""window.Date = class extends Date {
+                        constructor(...args) { super(...(args.length ? args : [2025, 0, 18, 12])); }
+                    }""")
                 if (root / "main.js").exists():
                     page.add_style_tag(path=str(root / "styles.css"))
                     page.add_script_tag(
@@ -54,7 +58,7 @@ with sync_playwright() as p:
                     )
                     page.add_script_tag(path=str(root / "main.js"))
                     page.evaluate(
-                        """async()=>{let files=(await disk('list')).map(path=>({path}));let v={getMarkdownFiles:()=>files,getAbstractFileByPath:path=>files.find(f=>f.path===path)|| (files.some(f=>f.path.startsWith(path+'/'))?{path}:null),read:f=>disk('read',f.path),createFolder:path=>disk('folder',path),create:async(path,str)=>{await disk('new',path,str);files.push({path})},process:async(f,fn)=>disk('edit',f.path,fn(await disk('read',f.path)))};let pl=new module.exports();pl.app={vault:v};window.session=pl.openJournal(document.querySelector('#app'))}"""
+                        """async()=>{let files=(await disk('list')).map(path=>({path}));let v={getMarkdownFiles:()=>files,getAbstractFileByPath:path=>files.find(f=>f.path===path)|| (files.some(f=>f.path.startsWith(path+'/'))?{path}:null),read:f=>disk('read',f.path),createFolder:path=>disk('folder',path),create:async(path,str)=>{await disk('new',path,str);files.push({path})},process:async(f,fn)=>disk('edit',f.path,fn(await disk('read',f.path)))};let pl=new module.exports();pl.app={vault:v};pl.saveData=async data=>{window.saved=structuredClone(data)};window.plugin=pl;window.session=pl.openJournal(document.querySelector('#app'))}"""
                     )
                 page.get_by_role("button", name="Today", exact=True).wait_for()
 
@@ -141,6 +145,203 @@ with sync_playwright() as p:
                 summary.press("Enter")
                 assert not panel.count()
                 assert calls == before and not requests, (calls, requests)
+
+            # Frozen synthetic records only. The dose falls between the first two dates.
+            legacy = json.loads(Path("fixtures/legacy-1.2.0.json").read_text())
+            folder = base / "Peptide Journal/Records"
+            folder.mkdir(parents=True)
+            for i, record in enumerate(legacy[:-1], 1):
+                (folder / f"{i:032d}.md").write_text(record)
+
+            # Exercise the real schedule editor against disposable legacy records.
+            boot(calendar=True)
+            see("Medication plan")
+            calendar = page.locator(".pj-calendar")
+            assert calendar.is_visible(), "Missing Today dose calendar"
+            assert calendar.locator('[aria-current="date"]').inner_text() == "18"
+            assert calendar.locator(".pj-day").count() == 31
+            assert calendar.locator(".is-logged").count() == 1
+            frozen = {p: p.read_bytes() for p in folder.glob("*.md")}
+            tap("Supply")
+            tap("Schedule doses")
+            fill("start", "2025-01-02")
+            fill("every", "7")
+            see("Jan 23, 2025")
+            tap("Save peptide")
+            see("Edit schedule")
+            boot(calendar=True)
+            see("Medication plan")
+            assert calendar.locator(".is-planned").all_inner_texts() == ["2", "9", "16", "23", "30"]
+            assert calendar.locator(".is-planned.is-logged").count() == 1
+            page.evaluate("document.body.classList.add('is-mobile','is-phone','theme-dark')")
+            calendar.locator(".is-logged").tap()
+            detail = page.locator(".pj-day-info")
+            assert "16:10" in detail.inner_text() and "Demo" in detail.inner_text()
+            assert detail.inner_text().count("1 mg") == 1
+            calendar.scroll_into_view_if_needed()
+            assert calendar.locator("h3").bounding_box()["height"] < 32, "Month heading wraps"
+            assert calendar.locator(".pj-day").first.bounding_box()["height"] >= 44
+            snap("calendar")
+            page.evaluate("""()=>{
+                document.body.classList.add('workspace-split','mod-root');
+                document.querySelector('#app').classList.add('view-content');
+            }""")
+            page.add_style_tag(content=".workspace-split.mod-root .view-content{background-color:#343434}")
+            assert page.get_by_role("button", name="Appearance").count() == 1, "Missing Appearance"
+            tap("Appearance")
+            appearance = page.locator(".pj-appearance")
+            assert appearance.get_by_role("radio").count() == 6
+            assert appearance.get_by_role("radio", name="Signature", exact=True).is_checked()
+            tap_theme = lambda name: appearance.get_by_role("radio", name=name, exact=True).tap()
+            for theme in ["Ocean", "Rose", "Slate", "Midnight", "Match Obsidian", "Signature"]:
+                tap_theme(theme)
+                assert appearance.get_by_role("radio", name=theme, exact=True).is_checked()
+                assert page.evaluate("saved.appearance.theme") == ("obsidian" if theme == "Match Obsidian" else theme.lower())
+                if theme == "Midnight":
+                    assert page.locator(".pj").evaluate("a=>getComputedStyle(a).backgroundColor") == "rgb(0, 0, 0)"
+                snap("theme-" + theme.split()[0])
+            tap_theme("Ocean")
+            accent = appearance.locator('[type="color"]')
+            accent.fill("#ffff00")
+            assert page.evaluate("saved.appearance.accent") == "#ffff00"
+            assert appearance.locator(".pj-applied").is_visible()
+            auto = appearance.get_by_role("button", name="Use theme accent")
+            auto.focus()
+            auto.press("Enter")
+            assert accent.evaluate("e=>e===document.activeElement")
+            page.evaluate("session.refresh()")
+            assert appearance.is_visible() and accent.evaluate("e=>e===document.activeElement")
+            assert page.evaluate("saved.appearance.accent") == ""
+            page.evaluate("()=>{window.saveOK=plugin.saveData;plugin.saveData=async()=>{throw Error()}}")
+            tap_theme("Slate")
+            see("Preview only")
+            assert page.evaluate("saved.appearance.theme") == "ocean"
+            page.evaluate("()=>{plugin.saveData=window.saveOK}")
+            tap("Reset appearance")
+            see("Appearance saved.")
+            assert page.evaluate("saved.appearance") == {"theme": "signature", "accent": ""}
+            tap("Done")
+            assert not appearance.is_visible()
+            assert "16:10" in detail.inner_text()
+            print("PASS: six themes, custom accent, reset and calendar selection preserved")
+            calendar.screenshot(path=str(out / f"{width}-month.png"))
+            page.evaluate("window.session.refresh()")
+            assert "16:10" in detail.inner_text()
+            tap("Previous month")
+            see("December 2024")
+            assert calendar.locator("h3").bounding_box()["height"] < 32
+            assert not calendar.locator(".is-planned").count()
+            tap("Next month")
+            tap("Next month")
+            see("February 2025")
+            assert calendar.locator(".pj-day").count() == 28
+            assert calendar.locator(".is-planned").all_inner_texts() == ["6", "13", "20", "27"]
+            tap("Back to today")
+            assert calendar.locator('[aria-current="date"]').inner_text() == "18"
+            calendar.locator('[aria-current="date"]').press("ArrowRight")
+            assert page.evaluate("document.activeElement.textContent") == "19"
+            tap("Supply")
+            tap("Edit schedule")
+            sel("paused", "Yes")
+            tap("Save peptide")
+            see("Edit schedule")
+            tap("Today")
+            calendar.wait_for()
+            assert not calendar.locator(".is-planned").count()
+            assert calendar.locator(".is-logged").count() == 1
+            tap("Supply")
+            tap("Edit schedule")
+            sel("paused", "No")
+            tap("Clear schedule")
+            tap("Save peptide")
+            see("Schedule doses")
+            boot(calendar=True)
+            see("Medication plan")
+            assert not calendar.locator(".is-planned").count()
+            assert calendar.locator(".is-logged").count() == 1
+            assert set(folder.glob("*.md")) == set(frozen)
+            for path, data in frozen.items():
+                if 'pj_kind: "med"' not in data.decode():
+                    assert path.read_bytes() == data
+                else:
+                    path.write_bytes(data)
+            print("PASS: calendar month navigation, saved schedule, void exclusion, unchanged stock and logs")
+
+            def readings(points):
+                for i, (when, value) in enumerate(points, 5):
+                    record = legacy[-1].replace(f"{5:032d}", f"{i:032d}")
+                    (folder / f"{i:032d}.md").write_text(
+                        record.replace("2025-01-02T16:10", when).replace('"170"', f'"{value}"')
+                    )
+                boot()
+                page.locator(".pj-trace").wait_for()
+
+            readings([("2025-01-01T09:10", "175"), ("2025-01-05T08:00", "174")])
+            plot = page.locator(".pj-plot")
+            assert plot.locator(".pj-scale").all_inner_texts() == ["175", "174"], "Missing value axis"
+            assert plot.locator(".pj-dates").inner_text().splitlines() == ["Jan 1", "Jan 5"]
+            assert plot.locator(".pj-value").inner_text() == "174"
+            assert not plot.locator("details").count()
+            snap("chart-light")
+            page.evaluate("document.body.classList.add('theme-dark','is-mobile','is-phone')")
+            plot.scroll_into_view_if_needed()
+            snap("chart-dark")
+            trace = plot.locator(".pj-trace")
+            trace.tap(position={"x": 10, "y": 28})
+            assert plot.locator(".pj-value").inner_text() == "175" and "09:10" in plot.inner_text()
+            plot.get_by_role("slider").press("End")
+            assert plot.locator(".pj-value").inner_text() == "174"
+            tap("Previous reading")
+            assert plot.locator(".pj-value").inner_text() == "175"
+            tap("Next reading")
+            tap("Trends")
+            sel("period", "All time")
+            see("2 readings")
+            assert page.locator("select").evaluate_all("els=>els.length===2 && els.every(e=>e.getBoundingClientRect().height>=44)")
+            assert not plot.locator(".pj-dose-times").is_visible()
+            plot.locator("summary").tap()
+            assert plot.locator(".pj-dose-times").is_visible() and "16:10" in plot.inner_text()
+            assert "1 logged dose" in plot.inner_text()
+            snap("chart-doses")
+            readings([("2025-01-03T07:30", "171.5"), ("2025-01-03T09:15", "171.5")])
+            assert plot.locator(".pj-scale").all_inner_texts() == ["171.5"]
+            assert "07:30" in plot.inner_text() and "09:15" in plot.inner_text()
+            tap("Trends")
+            sel("period", "All time")
+            see("2 readings")
+            assert not plot.locator("details").count() and "Dashed" not in plot.inner_text()
+            readings([("2025-01-01T12:00", "175.3"), ("2025-01-02T12:00", "174.5"),
+                      ("2025-01-07T12:00", "174"), ("2025-01-09T12:00", "174.8")])
+            box = trace.bounding_box()
+            trace.tap(position={"x": box["width"] * .74, "y": 70})
+            assert plot.locator(".pj-value").inner_text() == "174"
+            snap("chart-history")
+            page.set_viewport_size({"width": 1024, "height": 780})
+            box = trace.bounding_box()
+            page.mouse.move(box["x"] + 8, box["y"] + 30)
+            page.mouse.down()
+            page.mouse.move(box["x"] + box["width"] - 8, box["y"] + 54, steps=8)
+            page.mouse.up()
+            assert plot.locator(".pj-value").inner_text() == "174.8"
+            assert "lb" in plot.get_by_role("slider").get_attribute("aria-valuetext")
+            snap("chart-wide")
+            page.set_viewport_size({"width": width, "height": 844})
+            readings([("2024-12-31T10:30", "171"), ("2025-01-01T08:00", "170"),
+                      ("2025-01-01T08:00", "172"), ("2025-01-02T10:30", "171")])
+            assert "2024" in plot.locator(".pj-dates").inner_text()
+            assert "2025" in plot.locator(".pj-dates").inner_text()
+            box = trace.bounding_box()
+            trace.tap(position={"x": box["width"] * .45, "y": 25})
+            assert plot.locator(".pj-value").inner_text() == "172"
+            trace.tap(position={"x": box["width"] * .45, "y": 87})
+            assert plot.locator(".pj-value").inner_text() == "170"
+            assert not errors, errors
+            page.goto("about:blank")
+            for record in folder.glob("*.md"):
+                record.unlink()
+            folder.rmdir()
+            folder.parent.rmdir()
+            print("PASS: scales, dates, touch, keys, flat and irregular readings, filtered doses")
 
             boot()
             see("Add peptide")

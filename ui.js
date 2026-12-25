@@ -1,4 +1,4 @@
-function mount(root, store, startCalc = false) {
+function mount(root, store, startCalc = false, plugin) {
   const doc = root.ownerDocument;
   function el(parent, tag, cls = "", text = "") {
     const e = doc.createElement(tag);
@@ -83,6 +83,7 @@ function mount(root, store, startCalc = false) {
     stopped = false,
     seq = 0,
     lastDay = today(),
+    calendarDay = null,
     pending,
     dirty = false;
   const list = (k) => rows.filter((x) => x.kind === k),
@@ -157,12 +158,21 @@ function mount(root, store, startCalc = false) {
       if (serial !== seq || stopped || inForm) return;
       rows = data;
       ready = true;
+      if (!silent || lastDay !== today()) calendarDay = null;
       lastDay = today();
       buttons.forEach((b, i) => {
         b.disabled = false;
         b.setAttribute("aria-current", tab === i ? "page" : "false");
       });
+      const panel = silent && tab === 0 && body.querySelector(".pj-appearance");
+      const focusIndex = panel ? Array.from(panel.querySelectorAll("input,button"))
+        .indexOf(doc.activeElement) : -1;
       [home, supply, history, trends, calculator][tab]();
+      if (panel) {
+        body.querySelector(".pj-appearance-toggle").click();
+        body.querySelector(".pj-appearance").querySelectorAll("input,button")[focusIndex]
+          ?.focus({ preventScroll: true });
+      }
       if (silent) scroller.scrollTop = y;
       if (pending) {
         const a = pending;
@@ -223,6 +233,102 @@ function mount(root, store, startCalc = false) {
     if (edit && x.void !== "yes")
       btn(p, "Edit " + names[x.kind], () => form(x.kind, x), "pj-link");
   }
+  // UTC here represents calendar days, not instants. The journal stores local dates.
+  function dayOffset(iso, days) {
+    const d = new Date(iso + "T00:00Z");
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+  function doseCalendar(plans) {
+    const now = today();
+    const cal = el(body, "section", "pj-calendar");
+    cal.setAttribute("aria-label", "Dose calendar");
+    const header = group(cal);
+    const heading = section(header, "");
+    heading.setAttribute("aria-live", "polite");
+    function arrow(n, label) {
+      const b = btn(header, n < 0 ? "‹" : "›", () => shift(n), "pj-month-arrow");
+      b.setAttribute("aria-label", label);
+      return b;
+    }
+    const prev = arrow(-1, "Previous month"), next = arrow(1, "Next month");
+    const grid = line(cal, "", "pj-month");
+    const legend = line(cal, "", "pj-legend");
+    el(legend, "span", "pj-planned-key", "Scheduled");
+    el(legend, "span", "pj-logged-key", "Logged");
+    const reset = btn(legend, "Today", () => draw(now, true), "pj-link");
+    reset.setAttribute("aria-label", "Back to today");
+    const info = line(cal, "", "pj-day-info");
+    info.setAttribute("aria-live", "polite");
+    const logs = new Map();
+    for (const d of doses()) {
+      const key = d.at.slice(0, 10);
+      if (!logs.has(key)) logs.set(key, []);
+      logs.get(key).push(d);
+    }
+    const activePlans = plans.filter((m) => m.start && m.every);
+    const monthFormat = new Intl.DateTimeFormat(undefined, {
+      month: "long", year: "numeric", timeZone: "UTC", calendar: "gregory",
+    });
+    const weekFormat = new Intl.DateTimeFormat(undefined, { weekday: "short", timeZone: "UTC" });
+    let selected;
+    function shift(n, focus = false) {
+      const d = new Date(selected.slice(0, 7) + "-01T00:00Z");
+      d.setUTCMonth(d.getUTCMonth() + n);
+      if (d.getUTCFullYear() < 1 || d.getUTCFullYear() > 9999) return;
+      const first = d.toISOString().slice(0, 10);
+      d.setUTCMonth(d.getUTCMonth() + 1, 0);
+      draw(dayOffset(first, Math.min(+selected.slice(8), d.getUTCDate()) - 1), focus);
+    }
+    function draw(key, focus = false) {
+      selected = calendarDay = key;
+      const month = key.slice(0, 7);
+      const first = new Date(month + "-01T00:00Z");
+      heading.textContent = monthFormat.format(first);
+      reset.disabled = key === now;
+      prev.disabled = month === "0001-01";
+      next.disabled = month === "9999-12";
+      grid.replaceChildren();
+      info.replaceChildren();
+      for (let i = 0; i < 7; i++) {
+        const label = el(grid, "span", "", weekFormat.format(Date.UTC(2023, 0, 1 + i)));
+        label.setAttribute("aria-hidden", "true");
+      }
+      const offset = first.getUTCDay();
+      for (let i = 0; i < offset; i++) el(grid, "span");
+      first.setUTCMonth(first.getUTCMonth() + 1, 0);
+      for (let i = 1; i <= first.getUTCDate(); i++) {
+        const iso = month + "-" + String(i).padStart(2, "0");
+        const planned = activePlans.filter((m) => C.nextDate(m, iso) === iso);
+        const recorded = logs.get(iso) || [];
+        const b = btn(grid, String(i), () => draw(iso, true), "pj-day");
+        b.classList.toggle("is-planned", !!planned.length);
+        b.classList.toggle("is-logged", !!recorded.length);
+        if (iso === now) b.setAttribute("aria-current", "date");
+        b.setAttribute("aria-pressed", String(iso === key));
+        b.setAttribute("aria-label", `${date(iso)}, ${planned.length} scheduled, ${recorded.length} logged`);
+        b.tabIndex = iso === key ? 0 : -1;
+        if (iso !== key) continue;
+        line(info, date(iso), "pj-strong");
+        for (const m of planned) line(info, `Scheduled · ${m.name}`);
+        for (const d of recorded)
+          line(info, `Logged ${d.at.slice(11, 16)} · ${medOf(d).name} · ${d.amount} ${d.unit}`);
+        if (!planned.length && !recorded.length)
+          hint(info, "No doses scheduled or logged.");
+      }
+      if (focus) grid.querySelector('[tabindex="0"]').focus({ preventScroll: true });
+    }
+    grid.onkeydown = (e) => {
+      const delta = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+      if (!delta && !["PageUp", "PageDown", "Home"].includes(e.key)) return;
+      e.preventDefault();
+      if (e.key === "Home") return draw(now, true);
+      if (!delta) return shift(e.key === "PageUp" ? -1 : 1, true);
+      const key = dayOffset(selected, delta);
+      if (key >= "0001-01-01" && key <= "9999-12-31") draw(key, true);
+    };
+    draw(calendarDay || now);
+  }
   function home() {
     const h = clear("Today");
     hint(
@@ -233,6 +339,16 @@ function mount(root, store, startCalc = false) {
         day: "numeric",
       }),
     );
+    const toggle = btn(h, "Appearance", () => {
+      const open = slot.hidden;
+      slot.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+      slot.replaceChildren();
+      if (open) pjAppearance(slot, plugin, () => { toggle.click(); toggle.focus(); });
+    }, "pj-link pj-appearance-toggle");
+    toggle.setAttribute("aria-expanded", "false");
+    const slot = line(body, "");
+    slot.hidden = true;
     const meds = list("med").filter((m) => m.paused !== "yes"),
       vs = list("vial");
     const actions = group(body);
@@ -266,7 +382,7 @@ function mount(root, store, startCalc = false) {
         if (next)
           line(
             p,
-            `Calendar · ${next === today() ? "Today" : date(next)}${ds.some((x) => x.at.startsWith(next)) ? " · logged" : ""}`,
+            `Next scheduled · ${next === today() ? "Today" : date(next)}${ds.some((x) => x.at.startsWith(next)) ? " · logged" : ""}`,
             "pj-good",
           );
         hint(
@@ -288,6 +404,7 @@ function mount(root, store, startCalc = false) {
         if (text) line(body, title(v) + " · " + text, "pj-warn");
       }
     }
+    doseCalendar(meds);
     const weights = list("check").filter((x) => x.weight);
     if (weights.length) {
       const u = weights[0].weightUnit;
@@ -299,6 +416,7 @@ function mount(root, store, startCalc = false) {
           .map((x) => [x.at, x.weight])
           .reverse(),
         [],
+        `Weight (${u})`,
       );
     }
     const recent = rows
@@ -365,6 +483,10 @@ function mount(root, store, startCalc = false) {
       group,
       date,
       form,
+      schedule(m) {
+        form("med", m);
+        body.querySelector('[name="start"]')?.scrollIntoView({ block: "center" });
+      },
       cutoff,
     });
   }
@@ -391,7 +513,7 @@ function mount(root, store, startCalc = false) {
     f.onchange = draw;
     draw();
   }
-  function chart(p, pts, events) {
+  function chart(p, pts, events, metricLabel) {
     if (!pts.length) return hint(p, "No readings in this range.");
     const wrap = line(p, "", "pj-plot"),
       top = group(wrap);
@@ -402,42 +524,114 @@ function mount(root, store, startCalc = false) {
       hint(wrap, "Add another reading to see a trend.");
       return;
     }
-    const ns = pts.map((a) => Number(a[1])),
-      lo = Math.min(...ns),
-      hi = Math.max(...ns),
-      start = Date.parse(pts[0][0] + "Z"),
-      end = Date.parse(last[0] + "Z"),
-      dx = (t) =>
-        8 + (284 * (Date.parse(t + "Z") - start)) / (end - start || 1),
-      xy = (a, i) => [
-        start === end ? 8 + (284 * i) / (pts.length - 1) : dx(a[0]),
-        hi === lo ? 48 : 85 - ((Number(a[1]) - lo) / (hi - lo)) * 72,
-      ];
-    const s = svg(wrap, "0 0 300 100", [
-      "M8 13H292 M8 49H292 M8 85H292",
-      events
-        .map((x) => dx(x.at))
-        .filter((x) => x >= 8 && x <= 292)
-        .map((x) => `M${x} 5V93`)
-        .join(" "),
-      "M" + pts.map(xy).join(" L"),
-      pts.map((a, i) => "M" + xy(a, i) + "h0.01").join(" "),
+    const first = pts[0][0], lastTime = last[0];
+    const time = (t) => Date.parse(t + "Z");
+    const start = time(first), duration = time(lastTime) - start;
+    const values = pts.map((point) => Number(point[1]));
+    const lo = values.reduce((a, b) => Math.min(a, b));
+    const hi = values.reduce((a, b) => Math.max(a, b));
+    const x = (t) => 10 + 280 * (time(t) - start) / duration;
+    // A shared timestamp has no elapsed time: separate readings by order instead.
+    const points = pts.map(([t], i) => [
+      duration ? x(t) : 10 + 280 * i / (pts.length - 1),
+      hi === lo ? 50 : 78 - 56 * (values[i] - lo) / (hi - lo),
+    ]);
+    const frame = line(wrap, "", "pj-chart");
+    const scale = line(frame, "", "pj-axis");
+    for (const value of hi === lo ? [hi] : [hi, lo])
+      line(scale, String(value), "pj-scale");
+    const field = line(frame, "", "pj-field");
+    const dot = ([a, b]) => `M${a} ${b}h0.01`;
+    const s = svg(field, "0 0 300 100", [
+      hi === lo ? "M10 50H290" : "M10 22H290 M10 78H290",
+      "M" + points.join(" L"),
+      points.length <= 32 ? points.map(dot).join(" ") : "",
+      "", "",
     ]);
     s.classList.add("pj-trace");
-    const info = hint(wrap, `Range ${lo} – ${hi} · ${pts.length} readings`);
-    const slider = el(wrap, "input");
-    slider.type = "range";
-    slider.min = "0";
-    slider.max = String(pts.length - 1);
-    slider.value = slider.max;
-    slider.setAttribute("aria-label", "Inspect reading");
-    slider.oninput = () => {
-      const i = +slider.value;
-      info.textContent = stamp(pts[i][0]) + " · " + pts[i][1];
-      s.lastChild.setAttribute("d", "M" + xy(pts[i], i) + "h0.01");
+    s.setAttribute("preserveAspectRatio", "none");
+    const classes = ["guide", "series", "dots", "ring", "selected"];
+    Array.from(s.children).forEach((path, i) => path.classList.add("pj-" + classes[i]));
+    const dates = line(field, "", "pj-dates");
+    for (const t of [first, lastTime]) {
+      const label = !duration ? (dates.childElementCount ? "Last" : "First")
+        : first.slice(0, 10) === lastTime.slice(0, 10) ? t.slice(11, 16)
+        : new Date(t.slice(0, 10) + "T12:00").toLocaleDateString(undefined, {
+            month: "short", day: "numeric",
+            year: first.slice(0, 4) === lastTime.slice(0, 4) ? undefined : "numeric",
+          });
+      el(dates, "span", "", label);
+    }
+    const controls = line(wrap, "", "pj-inspect");
+    const prev = btn(controls, "‹", () => select(index - 1));
+    const count = line(controls, "", "pj-position");
+    const next = btn(controls, "›", () => select(index + 1));
+    prev.setAttribute("aria-label", "Previous reading");
+    next.setAttribute("aria-label", "Next reading");
+    top.setAttribute("aria-live", "polite");
+    top.setAttribute("aria-atomic", "true");
+    field.tabIndex = 0;
+    field.setAttribute("role", "slider");
+    field.setAttribute("aria-label", "Inspect reading");
+    field.setAttribute("aria-valuemin", "1");
+    field.setAttribute("aria-valuemax", String(pts.length));
+    let index;
+    function select(i) {
+      index = Math.max(0, Math.min(i, pts.length - 1));
+      const [t, value] = pts[index];
+      top.firstChild.textContent = value;
+      top.lastChild.textContent = stamp(t);
+      count.textContent = `${index + 1} of ${pts.length} readings`;
+      prev.disabled = index === 0;
+      next.disabled = index === pts.length - 1;
+      field.setAttribute("aria-valuenow", String(index + 1));
+      field.setAttribute("aria-valuetext", `${metricLabel}: ${value}, ${stamp(t)}, ${count.textContent}`);
+      s.children[3].setAttribute("d", dot(points[index]));
+      s.children[4].setAttribute("d", dot(points[index]));
+    }
+    select(pts.length - 1);
+    field.onkeydown = (e) => {
+      const keys = { ArrowLeft: index - 1, ArrowDown: index - 1,
+        ArrowRight: index + 1, ArrowUp: index + 1, Home: 0, End: pts.length - 1 };
+      if (typeof keys[e.key] !== "number") return;
+      e.preventDefault();
+      select(keys[e.key]);
     };
-    if (events.length)
-      hint(wrap, "Dashed marks show logged doses within the chart.");
+    function inspect(e) {
+      const rect = s.getBoundingClientRect();
+      const target = 300 * (e.clientX - rect.left) / rect.width;
+      const height = 100 * (e.clientY - rect.top) / rect.height;
+      let nearest = 0;
+      for (let i = 1; i < points.length; i++) {
+        const [px, py] = points[i], [nx, ny] = points[nearest];
+        // Time determines the reading; use height to resolve simultaneous entries.
+        if (Math.abs(px - target) < Math.abs(nx - target) ||
+            (px === nx && Math.abs(py - height) < Math.abs(ny - height)))
+          nearest = i;
+      }
+      if (nearest !== index) select(nearest);
+    }
+    field.onpointerdown = (e) => {
+      if (!e.isPrimary || e.button !== 0) return;
+      field.setPointerCapture(e.pointerId);
+      inspect(e);
+    };
+    field.onpointermove = (e) => {
+      if (field.hasPointerCapture(e.pointerId)) inspect(e);
+    };
+    const dosesInView = events.filter(({ at }) => duration && at >= first && at <= lastTime);
+    if (dosesInView.length) {
+      const detail = el(wrap, "details", "pj-dose-key");
+      const n = dosesInView.length;
+      el(detail, "summary", "", `${n} logged dose${n === 1 ? "" : "s"} in this period`);
+      hint(detail, "Each vertical line shows a recorded dose time.");
+      const marks = svg(field, "0 0 300 100", [
+        dosesInView.map(({ at }) => `M${x(at)} 5V95`).join(" "),
+      ]);
+      marks.setAttribute("preserveAspectRatio", "none");
+      marks.classList.add("pj-dose-times");
+      for (const d of dosesInView) hint(detail, stamp(d.at) + " · " + medOf(d).name);
+    }
   }
   function trends() {
     clear("Trends");
@@ -486,6 +680,7 @@ function mount(root, store, startCalc = false) {
         graph,
         pts,
         a.filter((x) => x.kind === "dose"),
+        metric.value,
       );
       btn(graph, "Visit summary", show, "pj-main");
       if (!pts.length) btn(graph, "Check in", () => form("check"));
@@ -607,14 +802,39 @@ function mount(root, store, startCalc = false) {
       const n = field("name", "Medication or peptide");
       if (edit && list("vial").some((v) => v.med === x.id)) n.readOnly = true;
       field("plan", "Prescribed dose & instructions", "area");
-      section(box, "Calendar (optional)");
+      section(box, "Dose schedule (optional)");
       hint(
         box,
         "Only for a fixed schedule from your provider. This is not a reminder or a recommendation.",
       );
-      field("start", "First scheduled date", "date");
-      field("every", "Repeat every (days)", "decimal");
-      if (edit) toggle("paused", "Pause plan");
+      const start = field("start", "First scheduled date", "date");
+      const every = field("every", "Repeat every (days)", "decimal");
+      every.inputMode = "numeric";
+      const preview = hint(box, "");
+      preview.setAttribute("role", "status");
+      const clearPlan = btn(box, "Clear schedule", () => {
+        start.value = every.value = "";
+        dirty = true;
+        updatePreview();
+      }, "pj-link");
+      const paused = edit && toggle("paused", "Pause plan");
+      function updatePreview() {
+        clearPlan.hidden = !start.value && !every.value;
+        if (clearPlan.hidden) {
+          preview.textContent = "No schedule. Logged doses stay in History.";
+        } else if (!/^\d{4}-\d{2}-\d{2}$/.test(start.value) || !/^[1-9]\d{0,2}$/.test(every.value)) {
+          preview.textContent = "Enter a start date and a whole number of days (1–999).";
+        } else if (paused && paused.value === "yes") {
+          preview.textContent = "Paused plans are hidden on the calendar.";
+        } else {
+          const next = C.nextDate({ start: start.value, every: every.value }, today());
+          preview.textContent = "Next dates: " + [0, 1, 2]
+            .map((n) => date(dayOffset(next, n * Number(every.value)))).join(" · ");
+        }
+      }
+      for (const control of [start, every, paused].filter(Boolean))
+        control.oninput = control.onchange = updatePreview;
+      updatePreview();
     } else if (kind === "vial") {
       const med = choose(
         "med",

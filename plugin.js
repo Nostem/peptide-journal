@@ -1,4 +1,4 @@
-const { Plugin, ItemView, Notice } = require("obsidian");
+const { Plugin, ItemView, Notice, PluginSettingTab } = require("obsidian");
 const TYPE = "peptide-journal",
   DIR = "Peptide Journal/Records";
 const inside = (p) => p?.startsWith(DIR + "/") && p.endsWith(".md");
@@ -187,12 +187,61 @@ class JournalView extends ItemView {
 }
 module.exports = class PeptideJournal extends Plugin {
   calculatorLeaves = new WeakSet();
+  prefs = pjPreferences();
+  surfaces = new Set();
+  saveQueue = Promise.resolve();
+  bindColors(el) {
+    this.surfaces.add(el);
+    const paint = () => {
+      pjApply(el, this.prefs);
+      el.querySelector(".pj-appearance")?.refreshAppearance();
+    };
+    paint();
+    const observer = new el.ownerDocument.defaultView.MutationObserver(paint);
+    observer.observe(el.ownerDocument.body, { attributes: true, attributeFilter: ["class", "style"] });
+    return () => {
+      observer.disconnect();
+      this.surfaces.delete(el);
+    };
+  }
+  repaint() {
+    for (const el of this.surfaces) {
+      pjApply(el, this.prefs);
+      el.querySelector(".pj-appearance")?.refreshAppearance();
+    }
+  }
+  chooseAppearance(value) {
+    const next = pjPreferences(value);
+    this.prefs = next;
+    this.appearanceError = "";
+    this.saveStatus = "Saving…";
+    this.repaint();
+    this.saveQueue = this.saveQueue.then(async () => {
+      try {
+        if (this.readFailed) throw Error();
+        await this.saveData({ ...this.settings, appearance: next });
+        if (this.prefs === next) {
+          this.saveStatus = "Appearance saved.";
+          this.repaint();
+        }
+      } catch {
+        if (this.prefs !== next) return;
+        this.appearanceError = "Preview only. Settings couldn’t be saved. Reload the plugin and try again.";
+        this.repaint();
+        new Notice(this.appearanceError);
+      }
+    });
+    return this.saveQueue;
+  }
   openJournal(el, startCalc = false) {
-    return mount(
+    const unbind = this.bindColors(el);
+    const journal = mount(
       el,
       (this.store ??= new JournalStore(this.app.vault)),
       startCalc,
+      this,
     );
+    return { ...journal, close() { unbind(); journal.close(); } };
   }
   async activate(action) {
     const w = this.app.workspace;
@@ -213,7 +262,26 @@ module.exports = class PeptideJournal extends Plugin {
     await w.revealLeaf(leaf);
     if (action) leaf.view.journal?.quick(action);
   }
-  onload() {
+  async onload() {
+    try {
+      this.settings = (await this.loadData()) || {};
+      this.prefs = pjPreferences(this.settings.appearance);
+    } catch {
+      this.readFailed = true;
+      new Notice("Peptide Journal could not load appearance settings. Using Signature.");
+    }
+    const plugin = this;
+    this.addSettingTab(new class extends PluginSettingTab {
+      display() {
+        this.hide();
+        this.containerEl.replaceChildren();
+        const root = this.containerEl.createDiv({ cls: "pj pj-settings" });
+        this.cleanup = plugin.bindColors(root);
+        pjAppearance(root, plugin);
+      }
+      hide() { this.cleanup?.(); this.cleanup = null; }
+    }(this.app, this));
+    this.registerEvent(this.app.workspace.on("css-change", () => this.repaint()));
     this.registerView(TYPE, (leaf) => new JournalView(leaf, this));
     this.addRibbonIcon("notebook-pen", "Peptide Journal", () =>
       this.activate(),

@@ -43,6 +43,12 @@ Open the same vault. With Obsidian Sync, check that the installed community plug
 
 Let sync finish, close and reopen Obsidian, then pull down in an open note to access the command palette with the default mobile gesture. Search for **Peptide Journal: Open dashboard**. If you changed the gesture, open the command palette from the app menu. You can also assign the command to the mobile toolbar.
 
+## Appearance
+
+Open **Today → Appearance** or **Settings → Peptide Journal**. Choose Signature (the default), Match Obsidian, Midnight, Ocean, Slate or Rose. All follow Obsidian’s light and dark modes. Midnight uses a black background in dark mode. Match Obsidian uses the current theme’s colors, with contrast adjustments for legibility.
+
+Select the accent swatch to override the accent across themes. The dot beside the explanation shows the applied color. **Use theme accent** removes only the override. **Reset appearance** restores Signature and its accent. Changes save automatically in the plugin’s `data.json`, separate from journal records. Plugin settings may sync if enabled in Obsidian.
+
 ## First steps
 
 | To do this | Go here |
@@ -53,12 +59,12 @@ Let sync finish, close and reopen Obsidian, then pull down in an open note to ac
 | Compare readings or prepare a report | **Trends** |
 | Open the independent conversion tool | **Calculate** |
 
-1. **Create a profile.** In Supply, choose **Add peptide**. Use a distinct name. Instructions and a fixed-interval calendar are optional. The calendar stays anchored to the first date; it is not a reminder or an adaptive schedule. Pausing a plan preserves its history.
+1. **Create a profile.** In Supply, choose **Add peptide**. Use a distinct name. Under **Peptides & plans**, choose **Schedule doses**, enter the first scheduled date and the prescribed interval in days, check the next dates and choose **Save peptide**. This is optional. **Edit schedule → Clear schedule → Save peptide** removes the schedule. On Today, highlighted dates reflect current active plans, including when viewing earlier months. A dot indicates one or more non-voided logs. Tap a date to see both lists. Use the month arrows or Page Up/Down to browse, arrow keys to select a day, and Home or **Today** to return. The calendar stays anchored to the first date; it is not a reminder or an adaptive schedule. Pausing a plan preserves its history.
 2. **Register stock.** After the first profile exists, **Add vial / pen** appears. Select the profile, type and quantity. Enter the total mass **per item**, not a box total or a concentration. A batch can contain 1–100 identical unopened items. Check the preview: each gets a separate number and record. Add dissimilar items separately. A single item can have a custom name.
 3. **Record what happened.** For a powder vial, leave the preparation date empty until it has actually been prepared. **Reconstitute** records that event on one vial only. It provides no mixing instructions. Opening, preparation, printed expiration and discard dates are distinct; the plugin does not infer shelf life.
 4. **Log a past dose.** Select the container, actual time, amount, unit and optional site. Choose **Review dose**, then **Confirm logged dose**. A scheduled date alone never deducts stock. Use History to correct the original entry rather than logging it twice. **Void this log** excludes an erroneous entry from usage calculations without deleting it.
 5. **Check in independently.** Enter only the measurements you want to track. Options include weight, waist, blood pressure, glucose, A1c, symptoms and a custom reading. Keep units consistent. Times are local clock readings, without time-zone conversion.
-6. **Review trends.** Choose a metric and period, then move the slider to inspect readings. Dashed lines mark logged events, not causation. Preview **Visit summary** before copying it. **Copy summary** places sensitive text on the system clipboard, which may sync across devices.
+6. **Review trends.** Choose a metric and period. Tap or drag across the chart, use the previous and next buttons, or press the arrow keys to see the exact value, date and time. Expand **logged doses** to see dose times between the first and last readings. The vertical lines show timing, not cause and effect. Preview **Visit summary** before copying it. **Copy summary** places sensitive text on the system clipboard, which may sync across devices.
 
 Command palette shortcuts: **Peptide Journal: Check in**, **Peptide Journal: Log dose** and **Peptide Journal: Open calculator**. The full dashboard command is **Peptide Journal: Open dashboard**.
 
