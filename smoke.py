@@ -53,6 +53,8 @@ with sync_playwright() as p:
                     }""")
                 if (root / "main.js").exists():
                     page.add_style_tag(path=str(root / "styles.css"))
+                    # Simulate a mobile host replacing button paint independently of text.
+                    page.add_style_tag(content="body.is-mobile button.pj-main { background: #424958 !important }")
                     page.add_script_tag(
                         content="""window.module={exports:{}};window.require=()=>({Plugin:class{}, ItemView:class{}, Notice:class{}});"""
                     )
@@ -94,6 +96,21 @@ with sync_playwright() as p:
                 assert page.evaluate(
                     """()=>[...document.querySelectorAll('#app,.pj,.pj-body,.pj-nav')].every(e=>e.scrollWidth<=e.clientWidth+1)"""
                 ), k
+                cramped = page.locator('.pj button:visible').evaluate_all("""buttons => buttons.filter(b=>{
+                    if(b.closest('.pj-calendar,.pj-nav,.pj-map,.pj-inspect,.pj-switch,.pj-presets')) return false;
+                    const s=getComputedStyle(b);
+                    return Math.min(parseFloat(s.paddingLeft),parseFloat(s.paddingRight))<16 ||
+                        b.getBoundingClientRect().height<46 || b.scrollWidth>b.clientWidth+1;
+                }).map(b=>[b.textContent,getComputedStyle(b).padding])""")
+                assert not cramped, (k, cramped)
+                mismatches = page.locator('.pj button:visible').evaluate_all("""buttons => buttons.filter(b=>{
+                    if(b.closest('.pj-calendar,.pj-nav,.pj-map,.pj-inspect,.pj-switch,.pj-presets')) return false;
+                    const s=getComputedStyle(b), role=b.disabled?'disabled':b.classList.contains('pj-danger')?'danger':b.classList.contains('pj-main')?'main':'secondary';
+                    const [fg,bg]=({main:['tone','wash'],secondary:['tone','surface'],danger:['danger','danger-bg'],disabled:['sub','surface']})[role];
+                    const rgb=key=>{const hex=s.getPropertyValue('--'+key).trim();return 'rgb('+[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).join(', ')+')'};
+                    return s.color!==rgb(fg)||s.backgroundColor!==rgb(bg)||s.backgroundImage!=='none';
+                }).map(b=>[b.textContent,getComputedStyle(b).color,getComputedStyle(b).backgroundColor])""")
+                assert not mismatches, (k, mismatches)
                 page.screenshot(path=str(out / f"{width}-{k}.png"))
 
             def check_feedback(key, keyboard=False):
@@ -188,7 +205,9 @@ with sync_playwright() as p:
             }""")
             page.add_style_tag(content=".workspace-split.mod-root .view-content{background-color:#343434}")
             assert page.get_by_role("button", name="Appearance").count() == 1, "Missing Appearance"
+            page.add_style_tag(content="body .pj button.pj-link { padding-inline: 0; background-color: var(--wash) !important }")
             tap("Appearance")
+            snap("appearance-spacing")
             appearance = page.locator(".pj-appearance")
             assert appearance.get_by_role("radio").count() == 6
             assert appearance.get_by_role("radio", name="Signature", exact=True).is_checked()
@@ -451,6 +470,7 @@ with sync_playwright() as p:
             tap("Left thigh")
             snap("site")
             tap("Review dose")
+            snap("review-dose")
             see("500 mcg")
             tap("Confirm logged dose")
             see("Left thigh")
@@ -458,6 +478,7 @@ with sync_playwright() as p:
             see("3.5 mg")
             tap("Today")
             tap("Check in")
+            snap("check-in")
             fill("weight", "178.2")
             fill("notes", "<img src=x>")
             tap("Save check-in")
@@ -472,6 +493,7 @@ with sync_playwright() as p:
             see("<img src=x>")
             assert not page.locator("img").count()
             tap("History")
+            snap("history-actions")
             tap("Edit dose")
             fill("amount", "750")
             tap("Review dose")
@@ -616,6 +638,8 @@ with sync_playwright() as p:
             see("5.2")
             tap("Edit dose")
             tap("Void this log")
+            assert page.locator('button.pj-danger:visible').count() == 2
+            snap("confirm-void")
             tap("Confirm void")
             tap("Supply")
             see("4 mg of 4 mg")
@@ -670,6 +694,8 @@ with sync_playwright() as p:
             sel("form", "Powder vial")
             see("Vial 04")
             tap("Cancel")
+            assert page.locator('button.pj-danger:visible').count() == 1
+            snap("discard")
             tap("Discard")
             tap("Add vial / pen")
             sel("form", "Single-dose pen")

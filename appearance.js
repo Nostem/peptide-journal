@@ -77,6 +77,9 @@ function pjPalette(doc, prefs) {
   p.ink = pjReadable(p.ink, bg, dark);
   p.sub = pjReadable(p.sub, bg, dark);
   p.warn = pjReadable(dark ? "#ffbe88" : "#924718", bg, dark);
+  const red = dark ? "#ffabb3" : "#a32238";
+  p["danger-bg"] = pjMix(p.paper, red, dark ? .13 : .09);
+  p.danger = pjReadable(red, [p["danger-bg"]], dark);
   p.control = pjReadable(p.edge, bg, dark, 3);
   return p;
 }

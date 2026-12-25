@@ -8,6 +8,8 @@
   --on: #fff;
   --wash: #dfefe8;
   --warn: #924718;
+  --danger: #932038;
+  --danger-bg: #fce8ea;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -38,6 +40,8 @@
   --on: #11322b;
   --wash: #25453e;
   --warn: #ffbe88;
+  --danger: #ffb6bb;
+  --danger-bg: #40222a;
   color-scheme: dark;
 }
 /* The host also sets the root view background. Scope overrides to this view. */
@@ -55,10 +59,10 @@
 }
 .pj.pj .pj-appearance-toggle {
   display: inline-flex;
-  gap: 7px;
-  font-size: 14px;
+  gap: 8px;
 }
 .pj-appearance-toggle::before {
+  flex-shrink: 0;
   content: "";
   width: 13px;
   height: 13px;
@@ -146,7 +150,8 @@
 }
 .pj-colors input::-webkit-color-swatch-wrapper { padding: 0; }
 .pj-colors input::-webkit-color-swatch { border: 0; border-radius: 6px; }
-.pj.pj .pj-pref-footer button.pj-main { flex: 0 1 100px; }
+.pj.pj .pj-pref-footer button { flex: 1 1 auto; }
+.pj.pj .pj-pref-footer button.pj-main { flex: 1 1 100px; }
 .pj.pj .pj-colors button:disabled { color: var(--sub); opacity: 1; }
 .pj .pj-applied { display: flex; align-items: center; gap: 7px; }
 .pj .pj-applied::before {
@@ -159,11 +164,6 @@
 }
 .pj .pj-choice:hover { border-color: var(--tone); }
 .pj .pj-saved { color: var(--sub); font-size: 13px; line-height: 1.5; }
-.pj.pj .pj-pref-footer button.pj-main {
-  background: var(--wash);
-  color: var(--tone);
-  border-color: var(--tone);
-}
 .pj.pj .pj-colors button[hidden] { display: none; }
 @container (max-width: 365px) {
   .pj .pj-choice { gap: 6px; font-size: 13px; padding-left: 7px; padding-right: 22px; }
@@ -309,6 +309,8 @@
   text-align: left;
 }
 .pj.pj button {
+  padding: 10px 16px;
+  overflow-wrap: anywhere;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -339,21 +341,35 @@
   height: 74px;
   resize: vertical;
 }
+/* Keep the fill and label together even when a mobile theme paints buttons.
+   Navigation, selected dates and compact input controls have their own states. */
+.pj.pj[data-pj-theme] button:not(:where(.pj-calendar *, .pj-nav *, .pj-map *, .pj-inspect *, .pj-switch *, .pj-presets *)) {
+  background: var(--pj-action-fill, var(--surface)) !important;
+  color: var(--pj-action-text, var(--tone)) !important;
+  -webkit-text-fill-color: currentColor;
+  border: 1px solid var(--pj-action-edge, var(--control, var(--edge)));
+  font-size: 15px;
+  border-radius: 10px;
+}
 .pj.pj button.pj-main {
-  color: var(--on);
-  background: var(--tone);
-  border-color: var(--tone);
+  --pj-action-fill: var(--wash);
+  --pj-action-edge: var(--tone);
+}
+.pj.pj button.pj-danger {
+  --pj-action-fill: var(--danger-bg);
+  --pj-action-text: var(--danger);
+  --pj-action-edge: var(--danger);
 }
 .pj.pj button.pj-link {
-  border: 0;
-  background: none;
-  padding: 5px 0;
-  min-height: 44px;
+  padding: 10px 16px;
   margin: 0;
-  font-size: 14px;
 }
 .pj.pj button:disabled {
-  opacity: 0.56;
+  --pj-action-fill: var(--surface);
+  --pj-action-text: var(--sub);
+  --pj-action-edge: var(--edge);
+  cursor: default;
+  opacity: 1;
 }
 .pj.pj button:active {
   filter: brightness(0.9);
@@ -443,9 +459,12 @@
 .pj .pj-review h3 {
   margin-top: 0;
 }
-.pj-confirm button {
-  margin-right: 8px !important;
+.pj-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
 }
+.pj-confirm > :first-child { flex-basis: 100%; }
 .pj-calendar {
   margin: 16px 0 22px;
   padding-bottom: 12px;
@@ -468,6 +487,7 @@
   font-size: 28px;
 }
 .pj.pj .pj-calendar .pj-legend button {
+  padding-inline: 10px;
   margin-left: auto;
   font-size: 14px;
   gap: 5px;
@@ -689,6 +709,7 @@
   stroke-width: 1.2;
 }
 .pj.pj .pj-map button {
+  padding: 0;
   position: absolute;
   margin: 0;
   width: 44px;
@@ -741,8 +762,9 @@
   gap: 4px;
   margin: 0;
   flex: 1;
+  overflow-wrap: normal;
   max-width: 132px;
-  padding: 6px 0;
+  padding: 6px 3px;
   min-height: 54px;
   font-weight: 500;
 }
@@ -793,9 +815,6 @@
   .pj.pj h2 {
     font-size: 24px;
   }
-  .pj.pj button {
-    padding: 9px;
-  }
 }
 @media (hover: hover) {
   .pj.pj button:hover {
@@ -830,10 +849,11 @@
   flex: 1;
   min-height: 44px;
   margin: 0;
-  padding: 6px 2px;
+  padding: 8px 6px;
   font-size: 14px;
 }
 .pj.pj .pj-switch button {
+  padding-inline: 16px;
   background: none;
   border: none;
 }
@@ -1005,14 +1025,9 @@
   margin-top: 4px;
 }
 .pj.pj .pj-stock-actions button {
-  min-height: 44px;
+  min-height: 46px;
   min-width: 44px;
   font-size: 14px;
-}
-.pj.pj .pj-stock-actions .pj-prepare {
-  padding: 9px 13px;
-  background: var(--wash);
-  border-color: transparent;
 }
 .pj .pj-archive {
   border-top: 1px solid var(--edge);

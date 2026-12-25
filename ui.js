@@ -117,7 +117,7 @@ function mount(root, store, startCalc = false, plugin) {
       btn(box, "Discard", () => {
         dirty = false;
         fn();
-      });
+      }, "pj-danger");
       box.scrollIntoView({ block: "nearest" });
       return;
     }
@@ -1141,12 +1141,13 @@ function mount(root, store, startCalc = false, plugin) {
             review,
             "Only void an entry recorded by mistake. This reverses the inventory deduction and keeps the original in History.",
           );
-          btn(review, "Confirm void", () =>
-            save({ ...x, void: "yes", updated: new Date().toISOString() }),
+          btn(review, "Confirm void",
+            () => save({ ...x, void: "yes", updated: new Date().toISOString() }),
+            "pj-danger",
           );
           review.scrollIntoView({ block: "nearest" });
         },
-        "pj-link",
+        "pj-danger",
       );
   }
   if (startCalc) go(4);
